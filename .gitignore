@@ -1,0 +1,6 @@
+.lake/
+.history/
+.agents/
+.codex/
+.aws/
+*.bundle

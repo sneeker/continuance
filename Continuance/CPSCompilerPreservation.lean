@@ -1,4 +1,4 @@
-import Continuance.Functions
+import Continuance.Compiler
 
 namespace Continuance
 
