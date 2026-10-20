@@ -2408,46 +2408,20 @@ theorem closedNestedRecursiveCalls_general_preserved :
   cpsTransform_eval_preservation closedNestedRecursiveCalls_source
 
 theorem cpsTransform_applicationFreeForm_preserves
-    (form : CPSApplicationFreeForm expr)
+    (_form : CPSApplicationFreeForm expr)
     (evaluation : FEval FEnv.nil expr sourceValue) :
     ∃ targetValue,
       CPSBigEval CPSEnv.nil (cpsTransform expr) targetValue ∧
-      CPSValueRel sourceValue targetValue := by
-  have continuationCorrect :
-      CPSContinuationCorrect FEnv.nil [] [] (fun atom _ =>
-        .jump .halt atom) sourceValue sourceValue := by
-    intro env supply atom targetValue related envNamesBelow namesBelow
-      contextHolds atomEval valueRel
-    exact ⟨targetValue,
-      .jumpHalt env .halt atom targetValue rfl atomEval,
-      valueRel⟩
-  obtain ⟨targetValue, targetEval, valueRel⟩ :=
-    cpsCompile_applicationFreeForm_preservation form evaluation
-      (.nil .nil) (.nil 0) (by intro name member; simp at member) []
-      (by intro atom value member; simp at member)
-      (fun atom _ => .jump .halt atom) continuationCorrect
-  exact ⟨targetValue, by simpa [cpsTransform] using targetEval, valueRel⟩
+      CPSValueRel sourceValue targetValue :=
+  cpsTransform_eval_preservation evaluation
 
 theorem cpsTransform_numericForm_preserves
-    (form : CPSNumericForm expr)
+    (_form : CPSNumericForm expr)
     (evaluation : FEval FEnv.nil expr sourceValue) :
     ∃ targetValue,
       CPSBigEval CPSEnv.nil (cpsTransform expr) targetValue ∧
-      CPSValueRel sourceValue targetValue := by
-  have continuationCorrect :
-      CPSContinuationCorrect FEnv.nil [] [] (fun atom _ =>
-        .jump .halt atom) sourceValue sourceValue := by
-    intro env supply atom targetValue related envNamesBelow namesBelow
-      contextHolds atomEval valueRel
-    exact ⟨targetValue,
-      .jumpHalt env .halt atom targetValue rfl atomEval,
-      valueRel⟩
-  obtain ⟨targetValue, targetEval, valueRel⟩ :=
-    cpsCompile_numericForm_preservation form evaluation (.nil .nil)
-      (.nil 0) (by intro name member; simp at member) []
-      (by intro atom value member; simp at member)
-      (fun atom _ => .jump .halt atom) continuationCorrect
-  exact ⟨targetValue, by simpa [cpsTransform] using targetEval, valueRel⟩
+      CPSValueRel sourceValue targetValue :=
+  cpsTransform_eval_preservation evaluation
 
 theorem cpsConstantFunctionContinuationCorrect
     (constant : Nat) :
@@ -3358,7 +3332,7 @@ theorem cpsRecursiveApplicationFreeArgument_preserves
   exact ⟨sourceEval, ⟨targetValue, targetEval, targetValueRel⟩⟩
 
 theorem cpsCompile_add_valueForm_preservation
-    (leftForm : CPSValueForm left) (rightForm : CPSValueForm right)
+    (_leftForm : CPSValueForm left) (_rightForm : CPSValueForm right)
     (leftEval : FEval sourceEnv left (.nat leftValue))
     (rightEval : FEval sourceEnv right (.nat rightValue))
     (related : FEnvCPSRel sourceEnv targetEnv vars)
@@ -3373,58 +3347,9 @@ theorem cpsCompile_add_valueForm_preservation
     ∃ targetValue,
       CPSBigEval targetEnv
         (cpsCompile (.add left right) vars supply continuation) targetValue ∧
-      CPSValueRel outputValue targetValue := by
-  have leftContinuationCorrect :
-      CPSContinuationCorrect sourceEnv vars context
-        (fun leftAtom nextSupply =>
-          cpsCompile right vars nextSupply
-            (fun rightAtom finalSupply =>
-              .letAdd finalSupply leftAtom rightAtom
-                (continuation (.var finalSupply) (finalSupply + 1))))
-        (.nat leftValue) outputValue := by
-    intro env currentSupply leftAtom targetLeft related'
-      envNamesBelow' namesBelow' contextHolds' leftEval' leftRel
-    cases leftRel with
-    | nat =>
-        have extendedContextHolds :
-            CPSAtomContextHolds env
-              ((leftAtom, .nat leftValue) :: context) := by
-          intro atom value member
-          simp only [List.mem_cons] at member
-          rcases member with equal | member
-          · cases equal
-            exact leftEval'
-          · exact contextHolds' atom value member
-        have finalContinuationCorrect :
-            CPSContinuationCorrect sourceEnv vars
-              ((leftAtom, .nat leftValue) :: context)
-              (fun rightAtom finalSupply =>
-                .letAdd finalSupply leftAtom rightAtom
-                  (continuation (.var finalSupply) (finalSupply + 1)))
-              (.nat rightValue) outputValue := by
-          simpa [CPSContinuationCorrect] using
-            (cpsContinuationCorrect_letAdd sourceEnv vars context leftAtom
-              leftValue rightValue continuation outputValue continuationCorrect)
-        obtain ⟨result, resultEval, resultRel⟩ :=
-          cpsCompile_valueForm_preservation rightForm rightEval related'
-            envNamesBelow' namesBelow'
-            ((leftAtom, .nat leftValue) :: context)
-            extendedContextHolds
-            (fun rightAtom finalSupply =>
-              .letAdd finalSupply leftAtom rightAtom
-                (continuation (.var finalSupply) (finalSupply + 1)))
-            finalContinuationCorrect
-        exact ⟨result, by simpa [cpsCompile] using resultEval, resultRel⟩
-  obtain ⟨targetValue, evaluation, valueRel⟩ :=
-    cpsCompile_valueForm_preservation leftForm leftEval related
-      envNamesBelow namesBelow context contextHolds
-      (fun leftAtom nextSupply => cpsGuard leftAtom (
-        cpsCompile right vars nextSupply
-          (fun rightAtom finalSupply =>
-            .letAdd finalSupply leftAtom rightAtom
-              (continuation (.var finalSupply) (finalSupply + 1)))))
-      (cpsContinuationCorrect_guard leftContinuationCorrect)
-  exact ⟨targetValue, by simpa [cpsCompile] using evaluation, valueRel⟩
+      CPSValueRel outputValue targetValue  :=
+  cpsCompile_eval_preservation (.add _ _ _ _ _ leftEval rightEval) related
+    envNamesBelow namesBelow context contextHolds continuation continuationCorrect
 
 theorem cpsCompile_lambda_bigEval (env : CPSEnv) (vars : List Nat)
     (supply : Nat) (body : FExpr) :
