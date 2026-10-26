@@ -17,3 +17,4 @@ import Continuance.Regression
 import Continuance.Completion
 import Continuance.Divergence
 import Continuance.Scope
+import Continuance.Freshness
