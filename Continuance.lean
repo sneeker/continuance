@@ -19,3 +19,4 @@ import Continuance.Divergence
 import Continuance.Scope
 import Continuance.Freshness
 import Continuance.Rename
+import Continuance.Machine
