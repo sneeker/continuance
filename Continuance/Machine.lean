@@ -73,4 +73,34 @@ theorem cpsAdvance_invalid_jump (env : CPSEnv) (value : Nat) :
 theorem cpsAdvance_halt (env : CPSEnv) (value : Nat) :
     cpsAdvance env (.jump .halt (.int value)) = .halted (.nat value) := rfl
 
+
+theorem cpsAdvance_eval (fuel : Nat) (env : CPSEnv) (expr : CPSExpr) :
+    evalCPSResult (fuel + 1) env expr =
+      match cpsAdvance env expr with
+      | .halted value => .halted value
+      | .stuck => .stuck
+      | .next nextEnv nextExpr => evalCPSResult fuel nextEnv nextExpr := by
+  cases expr <;> simp only [evalCPSResult, cpsAdvance]
+  all_goals repeat' (split <;> simp_all)
+
+def evalMachine : Nat → CPSEnv → CPSExpr → CPSResult
+  | 0, _, _ => .exhausted
+  | fuel + 1, env, expr =>
+      match cpsAdvance env expr with
+      | .halted value => .halted value
+      | .stuck => .stuck
+      | .next nextEnv nextExpr => evalMachine fuel nextEnv nextExpr
+
+theorem evalMachine_eq (fuel : Nat) (env : CPSEnv) (expr : CPSExpr) :
+    evalMachine fuel env expr = evalCPSResult fuel env expr := by
+  induction fuel generalizing env expr with
+  | zero => rfl
+  | succ fuel ih =>
+      rw [evalMachine, cpsAdvance_eval]
+      cases cpsAdvance env expr <;> simp_all
+
+theorem evalMachine_value (fuel : Nat) (env : CPSEnv) (expr : CPSExpr) :
+    (evalMachine fuel env expr).value = evalCPS fuel env expr := by
+  rw [evalMachine_eq, evalCPSResult_value]
+
 end Continuance
