@@ -103,4 +103,41 @@ theorem evalMachine_value (fuel : Nat) (env : CPSEnv) (expr : CPSExpr) :
     (evalMachine fuel env expr).value = evalCPS fuel env expr := by
   rw [evalMachine_eq, evalCPSResult_value]
 
+
+def CPSTrace : Nat → CPSState → Prop
+  | 0, _ => True
+  | count + 1, state => ∃ next, CPSMachineStep state next ∧ CPSTrace count next
+
+def CPSMachineDiverges (state : CPSState) : Prop := ∀ count, CPSTrace count state
+
+theorem cpsTrace_iff_exhausted (count : Nat) (env : CPSEnv) (expr : CPSExpr) :
+    CPSTrace count (env, expr) ↔ evalMachine count env expr = .exhausted := by
+  induction count generalizing env expr with
+  | zero => simp [CPSTrace, evalMachine]
+  | succ count ih =>
+      cases action : cpsAdvance env expr with
+      | halted value => simp [CPSTrace, CPSMachineStep, evalMachine, action]
+      | stuck => simp [CPSTrace, CPSMachineStep, evalMachine, action]
+      | next nextEnv nextExpr =>
+          simp only [CPSTrace, evalMachine, action]
+          constructor
+          · rintro ⟨⟨e, x⟩, step, trace⟩
+            have equal : CPSAction.next nextEnv nextExpr = .next e x := by
+              simpa [CPSMachineStep, action] using step
+            cases equal
+            exact (ih nextEnv nextExpr).mp trace
+          · intro run
+            exact ⟨(nextEnv, nextExpr), action, (ih nextEnv nextExpr).mpr run⟩
+
+theorem cpsMachine_divergence_iff (env : CPSEnv) (expr : CPSExpr) :
+    CPSMachineDiverges (env, expr) ↔ CPSDiverges env expr := by
+  constructor
+  · intro diverges fuel
+    rw [← evalMachine_eq]
+    exact (cpsTrace_iff_exhausted fuel env expr).mp (diverges fuel)
+  · intro diverges fuel
+    apply (cpsTrace_iff_exhausted fuel env expr).mpr
+    rw [evalMachine_eq]
+    exact diverges fuel
+
 end Continuance
