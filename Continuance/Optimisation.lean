@@ -55,4 +55,42 @@ theorem elideGuard_correct (environment : CPSNumericEnvironment types env) :
   · simp only [elideGuard, numeric, Bool.false_eq_true, if_false]
     exact ⟨fun _ => Iff.rfl, Iff.rfl, Iff.rfl⟩
 
+
+def foldAddition : CPSExpr → CPSExpr
+  | .letAdd name (.int left) (.int right) body => .letVal name (.int (left + right)) body
+  | expr => expr
+
+theorem evalCPSResult_foldAddition (fuel : Nat) (env : CPSEnv) (expr : CPSExpr) :
+    evalCPSResult fuel env (foldAddition expr) = evalCPSResult fuel env expr := by
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+      cases expr with
+      | letAdd name left right body => cases left <;> cases right <;> rfl
+      | _ => rfl
+
+theorem foldAddition_correct (env : CPSEnv) (expr : CPSExpr) :
+    CPSOutcomesEquivalent env expr (foldAddition expr) := by
+  constructor
+  · intro value
+    rw [cpsBigEval_iff_halted, cpsBigEval_iff_halted]
+    constructor
+    · rintro ⟨fuel, runs⟩
+      exact ⟨fuel, by rw [evalCPSResult_foldAddition]; exact runs⟩
+    · rintro ⟨fuel, runs⟩
+      exact ⟨fuel, by rwa [evalCPSResult_foldAddition] at runs⟩
+  · constructor
+    · constructor
+      · rintro ⟨fuel, runs⟩
+        exact ⟨fuel, by rw [evalCPSResult_foldAddition]; exact runs⟩
+      · rintro ⟨fuel, runs⟩
+        exact ⟨fuel, by rwa [evalCPSResult_foldAddition] at runs⟩
+    · constructor
+      · intro diverges fuel
+        rw [evalCPSResult_foldAddition]
+        exact diverges fuel
+      · intro diverges fuel
+        have run := diverges fuel
+        rwa [evalCPSResult_foldAddition] at run
+
 end Continuance
