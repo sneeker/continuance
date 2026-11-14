@@ -24,3 +24,4 @@ import Continuance.Evaluator
 import Continuance.Typing
 import Continuance.Safety
 import Continuance.Optimisation
+import Continuance.Cost
