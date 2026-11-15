@@ -1,4 +1,5 @@
-import Continuance.Reflection
+import Continuance.Divergence
+import Continuance.Safety
 
 namespace Continuance
 
@@ -52,5 +53,76 @@ theorem strictnessRegression_target_not_diverging :
     ¬ CPSDiverges .nil (cpsTransform strictnessRegression) := by
   intro diverges
   exact cpsDiverges_not_stuck diverges strictnessRegression_target_stuck
+
+def recursiveDivergence : FExpr := .app (.lam loopingTerm) (.int 0)
+
+theorem recursiveDivergence_typed : FHasType [] recursiveDivergence .nat := by
+  exact .app (.lam (.letRec (.app (.var rfl) (.var rfl)) (.app (.var rfl) .int))) .int
+
+theorem recursiveDivergence_target : CPSDiverges .nil (cpsTransform recursiveDivergence) := by
+  intro fuel
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+      cases fuel with
+      | zero => rfl
+      | succ fuel =>
+          cases fuel with
+          | zero => rfl
+          | succ fuel =>
+              cases fuel with
+              | zero => rfl
+              | succ fuel =>
+                  cases fuel with
+                  | zero => rfl
+                  | succ fuel =>
+                      cases fuel with
+                      | zero => rfl
+                      | succ fuel =>
+                          exact loopingCode_diverges _ _ fuel
+
+theorem recursiveDivergence_source : FDiverges ⟨.eval recursiveDivergence, .nil, []⟩ :=
+  (cpsTransform_divergence_iff recursiveDivergence).mpr recursiveDivergence_target
+
+theorem recursiveDivergence_exhausted (fuel : Nat) :
+    evalSource fuel .nil recursiveDivergence = .exhausted :=
+  (evalSource_divergence_iff .nil recursiveDivergence).mpr recursiveDivergence_source fuel
+
+def invalidFunctionDivergence : FExpr := .app (.int 0) recursiveDivergence
+
+theorem invalidFunctionDivergence_target : CPSDiverges .nil (cpsTransform invalidFunctionDivergence) := by
+  intro fuel
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+      cases fuel with
+      | zero => rfl
+      | succ fuel =>
+          cases fuel with
+          | zero => rfl
+          | succ fuel =>
+              cases fuel with
+              | zero => rfl
+              | succ fuel =>
+                  cases fuel with
+                  | zero => rfl
+                  | succ fuel =>
+                      cases fuel with
+                      | zero => rfl
+                      | succ fuel =>
+                          exact loopingCode_diverges _ _ fuel
+
+theorem invalidFunctionDivergence_source : FDiverges ⟨.eval invalidFunctionDivergence, .nil, []⟩ :=
+  (cpsTransform_divergence_iff invalidFunctionDivergence).mpr invalidFunctionDivergence_target
+
+theorem invalidFunctionLiteral_target_stuck :
+    CPSStuck .nil (cpsTransform (.app (.int 0) (.int 1))) := ⟨2, rfl⟩
+
+theorem invalidClosureIndex_target_stuck :
+    CPSStuck .nil (cpsTransform (.app (.lam (.var 1)) (.int 0))) := ⟨4, rfl⟩
+
+theorem invalidClosureIndex_source_stuck :
+    FStuck ⟨.eval (.app (.lam (.var 1)) (.int 0)), .nil, []⟩ :=
+  (cpsTransform_stuck_iff _).mpr invalidClosureIndex_target_stuck
 
 end Continuance
