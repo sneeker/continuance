@@ -1,44 +1,53 @@
-# Continuance
+# continuance
 
-Continuance is a Lean 4 development of source and continuation semantics with
-de Bruijn syntax, closures and recursive functions.
+CPS compilation for a de Bruijn lambda calculus with closures and `letrec` in Lean 4. The compiled program returns a value exactly when the source does and it diverges or gets stuck exactly when the source does
 
-The source and target machines have explicit operational semantics, and their
-simulation proves preservation and reflection of results, machine termination
-and divergence for the structural translation across the extended language.
+The compiler is the one-pass transform from Danvy and Filinski's [Representing control: a study of the CPS transformation](https://doi.org/10.1017/S0960129500001535) (MSCS 1992). It takes the rest of the compilation as a Lean function so a value is handed straight to its use and a continuation only gets a name where a call needs one
 
-The CPS compiler emits explicit continuations, and its big step semantics is
-equivalent to evaluation with a fuel bound. A continuation aware relation proves
-that every terminating source derivation translates to a target derivation with
-a related result, including arbitrary nested applications, captured closures
-and recursive calls whose bodies make further calls. The fuel evaluator therefore
-terminates on every translated source computation that terminates, and never
-returns at any fuel bound exactly when its big step semantics has no result.
-Successful fuel evaluations remain unchanged at every larger fuel bound, and
-the big step semantics has at most one result for each environment and expression.
-A refined evaluator distinguishes exhausted fuel from stuck execution and returned
-values while erasing to the original evaluator. Its proofs separate computations
-that exhaust every fuel bound from those that eventually become stuck, and
-characterise absence of a result as exactly one of these cases. Invalid source
-indices compile to stuck execution rather than aliasing an existing target name.
-A backwards continuation relation proves termination reflection for arbitrary
-nested applications and recursive calls. Every returned target value therefore
-has a related source value, and source evaluation exists exactly when CPS
-evaluation exists for the translated closed program.
+`(λ. 0) 7` compiled and run on the CPS machine:
 
-The compiler checks that the left operand of addition is numeric before
-running the right operand, matching the point where the source machine can
-become stuck. The former closure plus recursive loop counterexample is now
-proved stuck in CPS as well as unable to diverge in either machine.
-Source machine steps are deterministic, and finite machine termination is
-equivalent to big step evaluation. The CPS compiler preserves and reflects
-divergence for every closed source program, including programs with arbitrary
-nested applications and recursive calls. The proof separates divergence from
-stuck execution through failed target runs in one direction and source traces
-of every finite length in the other. Stuckness is also preserved and reflected,
-so source and compiled programs agree on all three operational outcomes without
-a typing or safety assumption.
+<p align="center"><img src="meta/cps.gif" alt="" width="860"></p>
 
-![Source translation and simulation overview](continuance.svg)
+```sh
+lake build Continuance
+```
 
-Run `lake build Continuance` to check all proofs and executable examples.
+The build checks that run as `identityCPS_result` by `rfl`. With the generated names 0 to 4 written `f x k j y` the output is:
+
+```
+letFun f (x, k) = jump k x
+letCont j (y) = jump halt y
+apply f 7 j
+```
+
+The call binds its return point `j` first and passes it in. The body of `f` hands `x` to whatever continuation it got
+
+## Theorems
+
+All three are about a closed program started in the empty environment:
+
+```lean
+theorem cpsTransform_termination_iff (expr : FExpr) :
+    (∃ targetValue, CPSBigEval CPSEnv.nil (cpsTransform expr) targetValue) ↔
+      ∃ sourceValue, FEval FEnv.nil expr sourceValue
+
+theorem cpsTransform_divergence_iff (expr : FExpr) :
+    FDiverges ⟨.eval expr, .nil, []⟩ ↔ CPSDiverges .nil (cpsTransform expr)
+
+theorem cpsTransform_stuck_iff (expr : FExpr) :
+    FStuck ⟨.eval expr, .nil, []⟩ ↔ CPSStuck .nil (cpsTransform expr)
+```
+
+When both sides return `cpsTransform_result_related` relates the two values by `CPSValueRel`. The source side is an abstract machine with an explicit frame stack and the target is the machine in `Machine.lean`
+
+There is also progress and preservation for the typed source machine in `Safety.lean` and a constant folding pass on CPS terms that keeps all three outcomes (`foldAddition_correct`). `Cost.lean` counts machine transitions which is steps and not time
+
+## Axioms
+
+```sh
+lake env lean Audit.lean
+```
+
+This goes through every declaration under `Continuance` and fails if it finds a project axiom or an unsafe definition or a theorem that depends on anything other than `propext`, `Classical.choice` and `Quot.sound`
+
+Lean 4.24.0 and nothing outside the Lean distribution
